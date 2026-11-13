@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+logs/
+_frames_tmp/
+.drift/

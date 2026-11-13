@@ -1,0 +1,16 @@
+# Full environment, as verified working on 2026-11-13 (Python 3.14, ~/a2gimbal_venv).
+# Install: python3 -m venv ~/a2gimbal_venv && . ~/a2gimbal_venv/bin/activate && pip install -r requirements.txt
+dynamixel-sdk==4.1.0
+glfw==2.11.0
+ImageIO==2.38.1
+mujoco==4.0.1
+mujoco-core==4.0.1
+mujoco-studio==4.0.1
+mujoco-studio-wasm==4.0.1
+numpy==2.5.4
+opencv-python==5.0.0.93
+pillow==13.0.0
+PyOpenGL==3.1.10
+pyrealsense2==2.59.1.11053
+pyserial==3.5
+websockets==17.4

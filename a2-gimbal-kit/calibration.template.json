@@ -1,0 +1,15 @@
+{
+  "_comment": "Copy this to calibration.json next to gimbald.py after running gimbal_calibrate.py. Fill every field from the calibration run output -- do not hand-guess values.",
+  "pan_id": 0,
+  "tilt_id": 1,
+  "pan_sign": 1,
+  "tilt_sign": 1,
+  "pan_min_tick": 1024,
+  "pan_max_tick": 3072,
+  "tilt_min_tick": 1536,
+  "tilt_max_tick": 2560,
+  "pan_center_tick": 2048,
+  "tilt_center_tick": 2048,
+  "ticks_per_degree": 11.3778,
+  "calibrated_level_forward": false
+}
