@@ -25,6 +25,7 @@ running, so "continue" picks the face straight back up.
     python3 follow_face.py --paused                 # start paused
     python3 follow_face.py --person sherwin         # follow only an enrolled face
     python3 follow_face.py --max-distance 3         # ignore faces farther than 3 m
+    python3 follow_face.py --share-frames           # also serve raw frames (frame_share.py)
 
 Identity: enroll once with enroll_face.py NAME, then --person NAME locks only
 onto that face (ArcFace match >= --threshold) and ignores everyone else.
@@ -51,6 +52,7 @@ from gimbal_client import GimbalClient, DEFAULT_SOCKET_PATH  # noqa: E402
 sys.path.insert(0, HERE)
 from depth_utils import object_distance_m  # noqa: E402
 from face_gallery import Gallery, best_match  # noqa: E402
+from frame_share import FrameServer, DEFAULT_PATH as FRAME_SOCKET_PATH  # noqa: E402
 
 FACE_MODEL = os.path.join(HERE, "face_detection_yunet.onnx")
 CONTROL_SOCKET_PATH = "/tmp/a2_follow.sock"
@@ -249,6 +251,10 @@ def main():
     ap.add_argument("--max-distance", type=float, default=0.0,
                     help="ignore faces farther than this, metres (0 = no limit)")
     ap.add_argument("--no-depth", action="store_true", help="colour only: no distances")
+    ap.add_argument("--share-frames", nargs="?", const=FRAME_SOCKET_PATH, default=None,
+                    metavar="SOCKET",
+                    help="publish raw colour+depth frames for other programs (e.g. the "
+                         f"Astro_dog vision live view with --camera shared); default {FRAME_SOCKET_PATH}")
     ap.add_argument("--width", type=int, default=848)
     ap.add_argument("--height", type=int, default=480)
     ns = ap.parse_args()
@@ -305,6 +311,13 @@ def main():
           f"{math.degrees(2 * math.atan(intr.width / 2 / intr.fx)):.1f} x "
           f"{math.degrees(2 * math.atan(intr.height / 2 / intr.fy)):.1f} deg", flush=True)
 
+    sharer = None
+    if ns.share_frames:
+        sharer = FrameServer(ns.share_frames,
+                             {"fx": intr.fx, "fy": intr.fy, "ppx": intr.ppx, "ppy": intr.ppy},
+                             depth_scale)
+        print(f"sharing frames on {ns.share_frames}", flush=True)
+
     detector = cv2.FaceDetectorYN_create(FACE_MODEL, "", (intr.width, intr.height),
                                          score_threshold=ns.score)
 
@@ -330,6 +343,8 @@ def main():
             frame = np.asanyarray(color.get_data()).copy()
             depth_frame = fs.get_depth_frame() if align is not None else None
             depth = np.asanyarray(depth_frame.get_data()) if depth_frame else None
+            if sharer is not None:  # before any overlay is drawn on `frame`
+                sharer.publish(frame.copy(), depth.copy() if depth is not None else None)
             pose = gimbal.send({"cmd": "pose"})  # gimbal pose as close to frame time as we can get
             if not pose.get("ok"):
                 print(f"pose failed: {pose}", flush=True)
@@ -439,6 +454,8 @@ def main():
     finally:
         if ns.park_on_exit:
             gimbal.send({"cmd": "park"})
+        if sharer is not None:
+            sharer.close()
         pipe.stop()
         gimbal.close()
         ctl.shutdown()

@@ -29,6 +29,14 @@ python3 enroll_face.py --list            # / --forget NAME
 ```
 Every face shows its distance from the D455 depth stream. With `--person`, other faces are drawn grey with their match score. The target locks on at a match score of 0.4 or more (`--threshold`) and stays locked down to 0.3 (`--keep-threshold`). After three failed re-checks in a row it lets go.
 
+### LLaVA narration while following (shares the camera)
+The D455 can only be opened by one program, so the tracker shares its frames:
+```bash
+./run_follow.sh --person sherwin --share-frames          # gimbal + frame server (/tmp/a2_frames.sock)
+cd ~/aidyn/Astro_dog/vision && .venv/bin/python identity_live.py --camera shared --object-depth
+```
+The vision live view (http://localhost:8099/) runs YOLO on the shared frames, and its object observer sends stable objects to LLaVA (llama-server :8080) and speaks the answer with Kokoro. Its `shared` camera kind lives in that repo's `camera_source.py`. The camera is moving on the gimbal, so the narrator's "moved left/right" remarks describe the view, not the object.
+
 From another terminal:
 ```bash
 python3 follow_ctl.py pause | continue | status | park
@@ -45,6 +53,7 @@ With torque off the camera droops onto its lower stop, so park before you power 
 | `face_id.py` | YuNet landmarks → ArcFace embedding (InsightFace buffalo_l, CUDA with CPU fallback) |
 | `face_gallery.py`, `face_gallery_test.py` | Copied from `~/aidyn/Astro_dog/vision`: SQLite face gallery and cosine matching |
 | `depth_utils.py` | `object_distance_m`, copied from Astro_dog `vision/object_depth.py` |
+| `frame_share.py` | `--share-frames` server: raw colour + aligned depth for other programs (protocol in the file) |
 | `follow_ctl.py` | Pause, continue, status or park for the running tracker, from any terminal |
 | `a2-gimbal-kit/` | Servo layer: driver, calibration, `gimbald` daemon, client. See its README for commands and safety notes |
 | `tools/gain_steptest.py` | Measures step response, as used to choose the servo gains |
