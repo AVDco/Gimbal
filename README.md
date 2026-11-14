@@ -35,6 +35,10 @@ The D455 can only be opened by one program, so the tracker shares its frames:
 ./run_follow.sh --person sherwin --share-frames          # gimbal + frame server (/tmp/a2_frames.sock)
 cd ~/aidyn/Astro_dog/vision && .venv/bin/python identity_live.py --camera shared --object-depth
 ```
+Pause or un-pause the spoken descriptions at any time (camera, gimbal and conversation keep running):
+```bash
+./llava_ctl.sh pause      # ./llava_ctl.sh unpause   # ./llava_ctl.sh status
+```
 The vision live view (http://localhost:8099/) runs YOLO on the shared frames, and its object observer sends stable objects to LLaVA (llama-server :8080) and speaks the answer with Kokoro. Its `shared` camera kind lives in that repo's `camera_source.py`. The camera is moving on the gimbal, so the narrator's "moved left/right" remarks describe the view, not the object.
 
 From another terminal:
@@ -54,6 +58,7 @@ With torque off the camera droops onto its lower stop, so park before you power 
 | `face_gallery.py`, `face_gallery_test.py` | Copied from `~/aidyn/Astro_dog/vision`: SQLite face gallery and cosine matching |
 | `depth_utils.py` | `object_distance_m`, copied from Astro_dog `vision/object_depth.py` |
 | `frame_share.py` | `--share-frames` server: raw colour + aligned depth for other programs (protocol in the file) |
+| `llava_ctl.sh` | Pause, un-pause or check LLaVA's spoken object descriptions (the live view's narration switch) |
 | `follow_ctl.py` | Pause, continue, status or park for the running tracker, from any terminal |
 | `a2-gimbal-kit/` | Servo layer: driver, calibration, `gimbald` daemon, client. See its README for commands and safety notes |
 | `tools/gain_steptest.py` | Measures step response, as used to choose the servo gains |
