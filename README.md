@@ -20,6 +20,15 @@ source ~/a2gimbal_venv/bin/activate      # first time: pip install -r requiremen
 | `h` | home (park + pause) |
 | `q` | quit |
 
+### Follow only one person, and distance
+```bash
+python3 enroll_face.py sherwin           # once: ~20 s looking at the camera (stop the tracker first)
+./run_follow.sh --person sherwin         # ignores every other face
+./run_follow.sh --max-distance 3         # ignore faces farther than 3 m (works with or without --person)
+python3 enroll_face.py --list            # / --forget NAME
+```
+Every face shows its distance from the D455 depth stream. With `--person`, other faces are drawn grey with their match score. The target locks on at a match score of 0.4 or more (`--threshold`) and stays locked down to 0.3 (`--keep-threshold`). After three failed re-checks in a row it lets go.
+
 From another terminal:
 ```bash
 python3 follow_ctl.py pause | continue | status | park
@@ -32,6 +41,10 @@ With torque off the camera droops onto its lower stop, so park before you power 
 |---|---|
 | `run_follow.sh` | Starts gimbald if it's not running, then runs `follow_face.py` (extra args pass through, e.g. `--paused`) |
 | `follow_face.py` | The real tracker: D455 colour stream → YuNet face detection → gimbald `aim` commands, in a closed loop |
+| `enroll_face.py` | Saves a person's face for `--person` mode, in `face_gallery.db` (git-ignored, stays on this PC) |
+| `face_id.py` | YuNet landmarks → ArcFace embedding (InsightFace buffalo_l, CUDA with CPU fallback) |
+| `face_gallery.py`, `face_gallery_test.py` | Copied from `~/aidyn/Astro_dog/vision`: SQLite face gallery and cosine matching |
+| `depth_utils.py` | `object_distance_m`, copied from Astro_dog `vision/object_depth.py` |
 | `follow_ctl.py` | Pause, continue, status or park for the running tracker, from any terminal |
 | `a2-gimbal-kit/` | Servo layer: driver, calibration, `gimbald` daemon, client. See its README for commands and safety notes |
 | `tools/gain_steptest.py` | Measures step response, as used to choose the servo gains |

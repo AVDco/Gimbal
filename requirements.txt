@@ -1,16 +1,35 @@
 # Full environment, as verified working on 2026-11-13 (Python 3.14, ~/a2gimbal_venv).
 # Install: python3 -m venv ~/a2gimbal_venv && . ~/a2gimbal_venv/bin/activate && pip install -r requirements.txt
+certifi==2026.10.23
+charset-normalizer==3.5.2
 dynamixel-sdk==4.1.0
+flatbuffers==25.12.19
 glfw==2.11.0
+idna==3.20
 ImageIO==2.38.1
+insightface==2.1
+lazy-loader==0.6
+ml_dtypes==0.6.0
 mujoco==4.0.1
 mujoco-core==4.0.1
 mujoco-studio==4.0.1
 mujoco-studio-wasm==4.0.1
+networkx==3.7
 numpy==2.5.4
+onnx==1.23.2
+onnxruntime-gpu==1.32.0
 opencv-python==5.0.0.93
+packaging==26.3
 pillow==13.0.0
+protobuf==7.36.2
 PyOpenGL==3.1.10
 pyrealsense2==2.59.1.11053
 pyserial==3.5
+requests==2.34.2
+scikit-image==0.26.0
+scipy==1.18.1
+tifffile==2026.11.12
+tqdm==4.70.1
+typing_extensions==4.16.0
+urllib3==2.8.0
 websockets==17.4

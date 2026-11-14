@@ -3,3 +3,8 @@ __pycache__/
 logs/
 _frames_tmp/
 .drift/
+
+# Face gallery: personal biometric data (embeddings). Stays local.
+face_gallery.db
+face_gallery.db-wal
+face_gallery.db-shm
