@@ -29,6 +29,15 @@ python3 enroll_face.py --list            # / --forget NAME
 ```
 Every face shows its distance from the D455 depth stream. With `--person`, other faces are drawn grey with their match score. The target locks on at a match score of 0.4 or more (`--threshold`) and stays locked down to 0.3 (`--keep-threshold`). After three failed re-checks in a row it lets go.
 
+### Everything at once: `rig.sh`
+One command starts, or stops, the gimbal + face following, the vision live view + LLaVA narration, and the voice conversation (mic: Razer Barracuda X only; all speech: Pebble V3):
+```bash
+./rig.sh start            # or: start follow | vision | voice
+./rig.sh status
+./rig.sh stop             # parks the gimbal; LLaVA :8080 and Nemotron :8081 are never stopped
+```
+Logs are in `logs/rig/`. `start` launches LLaVA only if nothing answers on :8080, and voice won't start unless the Barracuda is connected. Each audio stream is pinned to its device, so a headset dropout stops the mic instead of PipeWire switching it to another source. After reconnecting the headset, run `./rig.sh start voice`.
+
 ### LLaVA narration while following (shares the camera)
 The D455 can only be opened by one program, so the tracker shares its frames:
 ```bash
@@ -58,6 +67,7 @@ With torque off the camera droops onto its lower stop, so park before you power 
 | `face_gallery.py`, `face_gallery_test.py` | Copied from `~/aidyn/Astro_dog/vision`: SQLite face gallery and cosine matching |
 | `depth_utils.py` | `object_distance_m`, copied from Astro_dog `vision/object_depth.py` |
 | `frame_share.py` | `--share-frames` server: raw colour + aligned depth for other programs (protocol in the file) |
+| `rig.sh` | Start, stop or check the whole rig: follow, vision + LLaVA, voice conversation |
 | `llava_ctl.sh` | Pause, un-pause or check LLaVA's spoken object descriptions (the live view's narration switch) |
 | `follow_ctl.py` | Pause, continue, status or park for the running tracker, from any terminal |
 | `a2-gimbal-kit/` | Servo layer: driver, calibration, `gimbald` daemon, client. See its README for commands and safety notes |
