@@ -49,7 +49,7 @@ def list_gallery(path):
         g.close()
 
 
-def enroll(name, samples, keep, gallery_path, show):
+def enroll(name, samples, keep, gallery_path, show, interval=0.6):
     rec = FaceRecognizer()
     print(f"ArcFace on {rec.device}", flush=True)
     pipe = rs.pipeline()
@@ -63,8 +63,8 @@ def enroll(name, samples, keep, gallery_path, show):
     det = cv2.FaceDetectorYN_create(FACE_MODEL, "", (848, 480), score_threshold=0.85)
 
     collected, tries, t0 = [], 0, time.time()
-    print(f"capturing {samples} views of '{name}' -- look at the camera and move your head "
-          "slightly. Ctrl-C to stop early.", flush=True)
+    print(f"capturing {samples} views of '{name}' (~{samples * (interval + 0.05):.0f} s) -- "
+          "slowly turn your head left, right, up and down. Ctrl-C to stop early.", flush=True)
     try:
         for _ in range(5):  # let auto-exposure settle
             pipe.wait_for_frames(1000)
@@ -88,7 +88,7 @@ def enroll(name, samples, keep, gallery_path, show):
                 cv2.rectangle(frame, (x, y), (x + w, y + h), (0, 255, 0), 2)
                 cv2.imshow("enroll_face", frame)
                 cv2.waitKey(1)
-            time.sleep(0.15)  # spread the views out in time / pose
+            time.sleep(interval)  # give the head time to turn between views
     except KeyboardInterrupt:
         pass
     finally:
@@ -134,6 +134,8 @@ def main():
     ap.add_argument("--gallery", default=DEFAULT_GALLERY)
     ap.add_argument("--list", action="store_true", help="list enrolled names and exit")
     ap.add_argument("--forget", metavar="NAME", help="delete every view of NAME and exit")
+    ap.add_argument("--interval", type=float, default=0.6,
+                    help="seconds between views, so you can turn your head (default 0.6)")
     ap.add_argument("--show", action="store_true", help="show the camera while capturing")
     ns = ap.parse_args()
 
@@ -149,7 +151,7 @@ def main():
         return 0
     if not ns.name:
         ap.error("give a name to enroll, or --list / --forget NAME")
-    enroll(ns.name, ns.samples, ns.keep, ns.gallery, ns.show)
+    enroll(ns.name, ns.samples, ns.keep, ns.gallery, ns.show, ns.interval)
     return 0
 
 
