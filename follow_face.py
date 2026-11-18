@@ -24,6 +24,7 @@ running, so "continue" picks the face straight back up.
     python3 follow_face.py
     python3 follow_face.py --paused                 # start paused
     python3 follow_face.py --person sherwin         # follow only an enrolled face
+    python3 follow_face.py --aim-eyes               # centre on the eyes instead of the face box
     python3 follow_face.py --max-distance 3         # ignore faces farther than 3 m
     python3 follow_face.py --share-frames           # also serve raw frames (frame_share.py)
 
@@ -251,6 +252,9 @@ def main():
     ap.add_argument("--max-distance", type=float, default=0.0,
                     help="ignore faces farther than this, metres (0 = no limit)")
     ap.add_argument("--no-depth", action="store_true", help="colour only: no distances")
+    ap.add_argument("--aim-eyes", action="store_true",
+                    help="aim at the midpoint of YuNet's two eye landmarks instead of the "
+                         "face-box centre (still detects faces normally)")
     ap.add_argument("--share-frames", nargs="?", const=FRAME_SOCKET_PATH, default=None,
                     metavar="SOCKET",
                     help="publish raw colour+depth frames for other programs (e.g. the "
@@ -382,10 +386,20 @@ def main():
                 target_dist = distances[next(i for i, f in enumerate(faces) if f is target)]
                 fx, fy, fw, fh = target[:4]
                 cx, cy = fx + fw / 2.0, fy + fh / 2.0
+                aim_point = "face"
+                if ns.aim_eyes and len(target) >= 12:
+                    # YuNet: [x, y, w, h, right_eye_x, right_eye_y,
+                    #         left_eye_x, left_eye_y, ...]
+                    eye_cx = (target[4] + target[6]) / 2.0
+                    eye_cy = (target[5] + target[7]) / 2.0
+                    if fx <= eye_cx <= fx + fw and fy <= eye_cy <= fy + fh:
+                        cx, cy = eye_cx, eye_cy
+                        aim_point = "eyes"
                 # + err_pan = face is right of centre; + err_tilt = face is below centre
                 err_pan = math.degrees(math.atan((cx - intr.ppx) / intr.fx))
                 err_tilt = math.degrees(math.atan((cy - intr.ppy) / intr.fy))
-                status, colour = "LOCKED", (0, 255, 0)
+                aim_suffix = " (eyes)" if aim_point == "eyes" else ""
+                status, colour = "LOCKED" + aim_suffix, (0, 255, 0)
                 if not paused and (abs(err_pan) > ns.deadband or abs(err_tilt) > ns.deadband):
                     # gimbald convention: + pan = left, + tilt = up
                     dpan = -ns.gain * err_pan if abs(err_pan) > ns.deadband else 0.0
@@ -395,10 +409,13 @@ def main():
                     r = gimbal.send({"cmd": "aim", "pan_deg": pose["pan_deg"] + dpan,
                                      "tilt_deg": pose["tilt_deg"] + dtilt})
                     cmds += 1
-                    status = "TRACKING" + (" (at limit)" if r.get("clamped") else "")
+                    status = "TRACKING" + aim_suffix + (" (at limit)" if r.get("clamped") else "")
                     if not r.get("ok"):
                         print(f"aim failed: {r}", flush=True)
                 cv2.rectangle(frame, (int(fx), int(fy)), (int(fx + fw), int(fy + fh)), colour, 2)
+                if aim_point == "eyes":
+                    cv2.drawMarker(frame, (int(cx), int(cy)), colour,
+                                   cv2.MARKER_CROSS, 10, 1)
                 tag = " ".join(t for t in (labels[next(i for i, f in enumerate(faces) if f is target)],
                                            f"{target_dist:.1f}m" if target_dist else "") if t)
                 if tag:
@@ -419,6 +436,7 @@ def main():
                                         if ns.person and target is not None and selector.score is not None
                                         else None),
                               "distance_m": round(target_dist, 2) if target_dist else None,
+                              "aim": aim_point if target is not None else None,
                               "pan_deg": pose["pan_deg"], "tilt_deg": pose["tilt_deg"]}
             if time.time() - t_log > 2.0:
                 print(f"[{time.strftime('%H:%M:%S')}] {frames / (time.time() - t_log):4.1f} fps  "

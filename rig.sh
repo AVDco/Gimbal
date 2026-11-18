@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # rig.sh -- start / stop the whole desktop rig in one go:
 #
-#   follow  gimbald + follow_face.py --person sherwin --share-frames (D455 on the gimbal)
+#   follow  gimbald + follow_face.py --share-frames (any face, D455 on the gimbal)
+#           + unknown_person_enroll.py (asks an unknown face its name, then enrolls it)
 #   vision  Astro_dog vision live view on the shared frames + LLaVA narration
 #           (http://localhost:8099/, pause it with ./llava_ctl.sh pause)
 #   voice   conversation brain: whisper :8083 -> voice_commander -> Qwen :8082
@@ -28,7 +29,11 @@ VISION="$HOME/aidyn/Astro_dog/vision"
 ASTRODOG="$HOME/AstroDog/Astro_dog"
 LLAMA="$HOME/llama.cpp/build-gpu/bin/llama-server"
 CUDA_LIB="/usr/local/cuda-13.4/lib64"
-PERSON="${RIG_PERSON:-sherwin}"
+PERSON="${RIG_PERSON-sherwin}"   # RIG_PERSON="" or "any" follows any detected face
+[ "$PERSON" = any ] && PERSON=""
+read -r -a FOLLOW_EXTRA <<< "${RIG_FOLLOW_ARGS:-}"   # e.g. RIG_FOLLOW_ARGS="--aim-eyes"
+ENROLL="${RIG_ENROLL:-1}"                # RIG_ENROLL=0 disables auto name+enroll
+read -r -a ENROLL_EXTRA <<< "${RIG_ENROLL_ARGS:-}"
 MIC_NODE="bluez_input.44:5E:CD:6A:A3:60"   # Razer Barracuda X (BT) microphone
 SPEAKER_NODE="alsa_output.usb-Creative_Technology_Ltd_Pebble_V3_0123456789AB-01.iec958-stereo"
 FRAME_SOCK=/tmp/a2_frames.sock
@@ -41,7 +46,8 @@ PW_STRICT='{ node.dont-fallback=true node.dont-reconnect=true node.dont-move=tru
 # Anchored on the program itself so a shell whose command line merely mentions
 # the name (e.g. "bash -c '... whisper-server ...'") never matches.
 P_GIMBALD='^\S*python\S* \S*gimbald\.py '
-P_FOLLOW='^\S*python\S* \S*follow_face\.py'
+P_FOLLOW='^\S*python\S* (-u )?\S*follow_face\.py'
+P_ENROLL='^\S*python\S* (-u )?\S*unknown_person_enroll\.py'
 P_VISION='^\S*python\S* (-u )?\S*identity_live\.py'
 P_WHISPER='^\S*whisper-server '
 P_QWEN='^\S*llama-server .*--port 8082'
@@ -91,12 +97,27 @@ start_follow() {
   fi
   if running "$P_FOLLOW"; then echo "  follow_face already running"
   else
-    local display=()
+    local display=() person_arg=()
     [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && display=(--no-display)
-    (cd "$HERE" && launch follow "$VENV_PY" -u follow_face.py --person "$PERSON" --share-frames "${display[@]}")
+    [ -n "$PERSON" ] && person_arg=(--person "$PERSON")
+    (cd "$HERE" && launch follow "$VENV_PY" -u follow_face.py "${person_arg[@]}" --share-frames \
+      "${FOLLOW_EXTRA[@]}" "${display[@]}")
     wait_for 30 "follow_face frame share" test -S "$FRAME_SOCK" \
-      && echo "  follow_face started (following '$PERSON', sharing frames)" \
+      && echo "  follow_face started (following '${PERSON:-any person}', sharing frames)" \
       || { tail -5 "$LOG/follow.log"; return 1; }
+  fi
+
+  case "$ENROLL" in
+    0|no|false|off)
+      echo "  unknown-person enrollment disabled (RIG_ENROLL=$ENROLL)"; return 0 ;;
+  esac
+  if running "$P_ENROLL"; then echo "  unknown-person enrollment already running"
+  else
+    (cd "$HERE" && launch enroll "$VENV_PY" -u unknown_person_enroll.py "${ENROLL_EXTRA[@]}")
+    sleep 1
+    running "$P_ENROLL" \
+      && echo "  unknown-person enrollment armed" \
+      || { echo "  !! unknown-person enrollment failed to start"; tail -5 "$LOG/enroll.log"; }
   fi
 }
 
@@ -106,6 +127,7 @@ stop_follow() {
     "$VENV_PY" "$HERE/a2-gimbal-kit/gimbal_client.py" park >/dev/null 2>&1 \
       && echo "  gimbal parked" || echo "  !! park failed -- park by hand before power-down"
   fi
+  halt "unknown-person enrollment" "$P_ENROLL" TERM
   halt follow_face "$P_FOLLOW" INT
   halt gimbald "$P_GIMBALD" INT
 }
@@ -201,6 +223,10 @@ row() {  # row LABEL PATTERN [HEALTH_URL]
 status() {
   echo "follow:"; row gimbald "$P_GIMBALD"; row follow_face "$P_FOLLOW"
   [ -S "$FRAME_SOCK" ] && echo "  frame share            $FRAME_SOCK" || echo "  frame share            none"
+  case "$ENROLL" in
+    0|no|false|off) echo "  unknown enroll         disabled" ;;
+    *) row "unknown enroll" "$P_ENROLL" ;;
+  esac
   echo "vision:"; row "LLaVA :8080" "$P_LLAVA" http://127.0.0.1:8080/health
   row "live view :8099" "$P_VISION" http://127.0.0.1:8099/narration
   running "$P_VISION" && echo "  $("$HERE/llava_ctl.sh" status 2>/dev/null)"
