@@ -127,4 +127,27 @@ with tempfile.TemporaryDirectory() as td:
         upe.llava_status = original_status
         upe.set_llava = original_set_llava
 
+    # A cold `rig.sh start all` runs this watcher before the live view exists.
+    # start() must stay alive and duck as soon as the live view comes up.
+    original_status = upe.llava_status
+    original_set_llava = upe.set_llava
+    status = [None]
+    cold_calls = []
+    upe.llava_status = lambda: status[0]
+    upe.set_llava = lambda enabled: cold_calls.append(enabled) or True
+    try:
+        ducker = upe.NarrationDucker(voice_log)
+        ducker.start()
+        check("ducker starts before live view answers",
+              ducker.thread is not None and ducker.thread.is_alive())
+        status[0] = True
+        ducker.handle("[tts] Hello! What is your name?")
+        check("ducker ducks once live view is up", cold_calls == [False])
+        ducker.handle("[tts] local playback done (100 ms clip)")
+        check("ducker resumes after cold start", cold_calls == [False, True])
+        ducker.stop()
+    finally:
+        upe.llava_status = original_status
+        upe.set_llava = original_set_llava
+
 print("all unknown_person_enroll helper tests passed")

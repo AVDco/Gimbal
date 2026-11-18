@@ -256,10 +256,13 @@ class NarrationDucker:
         self.paused_by_us = False
 
     def start(self) -> None:
-        if llava_status() is None:
-            log("narration ducking unavailable (live view not answering)")
-            return
         self.tail.seek_end()
+        # rig.sh starts this watcher before the live view, so the narration
+        # switch may not be answering yet. Keep polling: _begin_speech()
+        # re-checks llava_status() on every reply, so ducking arms as soon as
+        # the live view comes up instead of being lost for the whole session.
+        if llava_status() is None:
+            log("LLaVA narration state unavailable yet; ducking will retry on each voice reply")
         self.thread = threading.Thread(target=self._run, daemon=True,
                                        name="narration-ducker")
         self.thread.start()
